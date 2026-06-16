@@ -1,0 +1,110 @@
+const http = require('http');
+const url = require('url');
+
+// --- DATOS BANCARIOS REALES DE DANIEL ---
+const DATOS_BANCARIOS_PLATAFORMA = {
+    banco: "Nequi",
+    titular: "Daniel Alberto Torres Colorado",
+    numeroCuenta: "3106352845"
+};
+
+let conductores = [
+    { id: 0, nombre: "Carlos Mendoza", placa: "XYZ-12C", moto: "Pulsar 200", disponible: true, saldo: 20000 },
+    { id: 1, nombre: "Andrés Rocha", placa: "ABC-34E", moto: "Yamaha NMAX", disponible: true, saldo: 15000 }
+];
+
+let historialCierreDia = { totalViajesRealizados: 0, totalComisionPlataforma: 0 };
+
+const servidor = http.createServer((req, res) => {
+    const parsedUrl = url.parse(req.url, true);
+    const q = parsedUrl.query;
+
+    // --- RUTA PARA PROCESAR EL DESPACHO ---
+    if (parsedUrl.pathname === '/despachar_servicio_inteligente') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        
+        let tarifaBase = (q.tipo_servicio === "TRANSPORTE") ? 4500 : 4000;
+        let valorFinalViaje = tarifaBase; // Simulación urbana directa para evitar bloqueos de red
+
+        let tuComision = valorFinalViaje * 0.15;
+        let conductorAsignado = conductores.find(c => c.disponible === true && c.saldo >= tuComision);
+
+        if (!conductorAsignado) {
+            res.write("<h3>🚫 No hay mototrabajadores con cupo.</h3><a href='/'>Regresar</a>");
+            return res.end();
+        }
+
+        conductorAsignado.saldo -= tuComision;
+        historialCierreDia.totalViajesRealizados += 1;
+        historialCierreDia.totalComisionPlataforma += tuComision;
+
+        res.write("<html><body style='font-family:sans-serif; text-align:center; padding-top:50px; background:#fcf8f2;'>");
+        res.write("<h2>🏁 Orden Tarifada con Éxito</h2>");
+        res.write("<p>Cobro: <strong>$" + valorFinalViaje + "</strong></p>");
+        res.write("<p>Conductor: " + conductorAsignado.nombre + "</p>");
+        res.write("<a href='/'>Volver a la central</a>");
+        res.write("</body></html>");
+        return res.end();
+    }
+
+    // --- INTERFAZ GRÁFICA CENTRAL ---
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.write("<!DOCTYPE html><html><head><title>Moto Dulce</title>");
+    res.write("<style>");
+    res.write("body { font-family: 'Segoe UI', sans-serif; background-color: #fcf8f2; margin: 0; padding: 20px; color: #1e293b; }");
+    res.write(".nav-bar { background: #2e1f15; padding: 12px; text-align: center; border-radius: 8px; margin-bottom: 20px; }");
+    res.write(".nav-bar a { color: #fff; text-decoration: none; margin: 0 15px; font-weight: bold; }");
+    res.write(".container { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }");
+    res.write(".card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.02); border: 1px solid #ebdccb; }");
+    res.write("h2 { color: #d85c27; margin-top:0; } input, select, .btn { width: 100%; padding: 12px; margin: 8px 0; border-radius: 6px; box-sizing: border-box; border: 1px solid #ccc; font-size:15px; }");
+    res.write(".btn { background: #d85c27; color:white; border:none; font-weight:bold; cursor:pointer; }");
+    res.write("</style></head><body>");
+
+    res.write("<div class='nav-bar'>");
+    res.write("<a href='/?vista=admin'>🎛️ CENTRAL DE DESPACHO</a>");
+    res.write("<a href='/?vista=conductor' style='color: #ffb74d;'>🏍️ PANEL CONDUCTORES</a>");
+    res.write("</div>");
+
+    res.write("<div class='container'>");
+
+    if (q.vista !== 'conductor') {
+        // --- CENTRAL (ADMIN) ---
+        res.write("<div><div class='card'><h2>🗺️ Crear Servicio Nuevo</h2>");
+        res.write("<form action='/despachar_servicio_inteligente' method='GET'>");
+        res.write("<label>🛠️ Tipo de Servicio:</label>");
+        res.write("<select name='tipo_servicio'><option value='TRANSPORTE'>🛵 Pasajero ($4.500)</option><option value='DOMICILIO'>📦 Domicilio ($4.000)</option></select>");
+        res.write("<label>👤 Cliente / Detalle:</label><input type='text' name='pasajero' required>");
+        res.write("<button class='btn' type='submit'>⚡ Despachar Ahora</button>");
+        res.write("</form></div></div>");
+
+        res.write("<div><div class='card'><h2>📊 Estado de Caja</h2>");
+        res.write("<p>💰 Comisión Central: <strong>$" + historialCierreDia.totalComisionPlataforma + "</strong></p>");
+        conductores.forEach(c => { res.write("<p>🏍️ <strong>" + c.nombre + "</strong> - Cupo App: $" + c.saldo + "</p>"); });
+        res.write("</div></div>");
+    } else {
+        // --- VISTA CONDUCTOR CON DATOS BANCARIOS VISIBLES ---
+        res.write("<div>");
+        res.write("<div class='card' style='background: #fff9db; border: 1px solid #f59f00; margin-bottom: 20px;'>");
+        res.write("  <h3 style='color: #f59f00; margin-top: 0;'>💰 ¿Te quedaste sin cupo para recibir viajes?</h3>");
+        res.write("  <p>Consigna o transfiere para activar tu saldo en la aplicación:</p>");
+        res.write("  <ul>");
+        res.write("    <li><strong>Plataforma:</strong> " + DATOS_BANCARIOS_PLATAFORMA.banco + "</li>");
+        res.write("    <li><strong>A nombre de:</strong> " + DATOS_BANCARIOS_PLATAFORMA.titular + "</li>");
+        res.write("    <li><strong>Número de cuenta:</strong> " + DATOS_BANCARIOS_PLATAFORMA.numeroCuenta + "</li>");
+        res.write("  </ul>");
+        res.write("</div>");
+
+        res.write("<div class='card'><h2>🏍️ Consola del Conductor</h2><div id='modulo-espera'>📳 Sistema activo. Esperando asignaciones...</div></div>");
+        res.write("</div>");
+    }
+
+    res.write("</div></body></html>");
+    res.end();
+});
+
+// El servidor arranca en el puerto 3000
+servidor.listen(3000, () => {
+    console.log("=================================================");
+    console.log(" ✅ MOTO DULCE: SISTEMA ULTRA-COMPATIBLE EN LÍNEA");
+    console.log("=================================================");
+});

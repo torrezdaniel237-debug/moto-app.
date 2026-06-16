@@ -1,0 +1,11 @@
+{
+  "name": "moto-app",
+  "version": "1.0.0",
+  "main": "tarifas.js",
+  "scripts": {
+    "start": "node tarifas.js"
+  },
+  "engines": {
+    "node": "18.x"
+  }
+}
